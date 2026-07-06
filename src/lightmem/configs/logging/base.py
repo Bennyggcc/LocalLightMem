@@ -5,7 +5,7 @@ import os
 from datetime import datetime
 
 class LoggingConfig(BaseModel):
-    """Logging configuration for LightMem."""
+    """Logging configuration for LocalLightMem."""
     
     level: Union[int, str] = Field(
         default=logging.INFO,

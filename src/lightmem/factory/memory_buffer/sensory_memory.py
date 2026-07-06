@@ -19,17 +19,17 @@ class SenMemBufferManager:
         while self.big_buffer:
             processed_messages = []
             for msg in self.big_buffer:
-                if msg["role"] == "user":
+                if msg["role"] == "user":  # add user messages to buffer
                     cur_token_count = len(self.tokenizer.encode(msg["content"]))
-                    if self.token_count + cur_token_count <= self.max_tokens:
+                    if self.token_count + cur_token_count <= self.max_tokens:  # add messages to buffer if the token count is less than the max tokens
                         self.buffer.append(msg)
                         self.token_count += cur_token_count
                         processed_messages.append(msg)
-                    else:
-                        segments = self.cut_with_segmenter(segmenter, text_embedder)
+                    else:  # if the token count is greater than the max tokens, cut the buffer with the segmenter
+                        segments = self.cut_with_segmenter(segmenter, text_embedder)  # topic segmentation
                         all_segments.extend(segments)
                         break
-                else:
+                else:  # add assistant messages to buffer
                     self.buffer.append(msg)
                     processed_messages.append(msg)
             for msg in processed_messages:
@@ -48,9 +48,9 @@ class SenMemBufferManager:
         """
         segments = []
         buffer_texts = [m["content"] for m in self.buffer if m["role"] == "user"]
-        boundaries = segmenter.propose_cut(buffer_texts)
+        boundaries = segmenter.propose_cut(buffer_texts)  # coarse boundaries
 
-        if not boundaries:
+        if not boundaries:  # if no boundaries are found, return the buffer as a single segment
             segments.append(self.buffer.copy())
             self.buffer.clear()
             self.token_count = 0
@@ -72,13 +72,13 @@ class SenMemBufferManager:
         threshold = 0.2
         while threshold <= 0.5 and not fine_boundaries:
             for i in range(len(turns) - 1):
-                sim = self._cosine_similarity(embeddings[i], embeddings[i + 1])
+                sim = self._cosine_similarity(embeddings[i], embeddings[i + 1])  # fine-grained adjustment based on semantic similarity
                 if sim < threshold:
                     fine_boundaries.append(i + 1)
             if not fine_boundaries:
                 threshold += 0.05
         
-        if not fine_boundaries:
+        if not fine_boundaries:  # if no fine boundaries are found, return the buffer as a single segment
             segments.append(self.buffer.copy())
             self.buffer.clear()
             self.token_count = 0

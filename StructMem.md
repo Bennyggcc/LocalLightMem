@@ -71,7 +71,7 @@ from lightmem.memory.lightmem import LightMemory
 
 # Configure StructMem
 config = {
-    # ... base LightMem configs ...
+    # ... base LocalLightMem configs ...
     
     # StructMem-specific settings
     "extraction_mode": "event",

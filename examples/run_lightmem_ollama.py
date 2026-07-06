@@ -21,8 +21,8 @@ your_ollama_options_stable = {
     "repeat_penalty": 1.0,
 }  # a stable settings of options for evaluation
 
-# ============ Small Model Paths ============
-LLMLINGUA_MODEL_PATH='/your/path/to/models/llmlingua-2-bert-base-multilingual-cased-meetingbank'
+# ============ Embedding + NuExtract ============
+NUEXTRACT_MODEL_PATH = "numind/NuExtract-2.0-2B"
 EMBEDDING_MODEL_PATH='/your/path/to/models/all-MiniLM-L6-v2'
 
 # ============ Data Configuration ============
@@ -74,24 +74,13 @@ def true_or_false(response):
 
 def load_lightmem(collection_name):
     config = {
-        "pre_compress": True,
-        "pre_compressor": {
-            "model_name": "llmlingua-2",
-            "configs": {
-                "llmlingua_config": {
-                    "model_name": LLMLINGUA_MODEL_PATH,
-                    "device_map": "cuda:0",
-                    "use_llmlingua2": True,
-                },
-                "compress_config": {
-                    "rate": 0.6
-                }
-            }
-        },
-        "topic_segment": True,
-        "precomp_topic_shared": True,
-        "topic_segmenter": {
-            "model_name": "llmlingua-2",
+        "nuextract_config": {
+            "model_name": NUEXTRACT_MODEL_PATH,
+            "max_facts": 12,
+            "max_new_tokens": 768,
+            "use_examples": True,
+            "max_examples": 9,
+            "device_map": "auto",
         },
         "messages_use": "user_only",
         "metadata_generate": True,

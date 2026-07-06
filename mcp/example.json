@@ -1,19 +1,11 @@
 {
-    "pre_compress": true,
-    "pre_compressor": {
-        "model_name": "llmlingua-2",
-        "configs": {
-            "llmlingua_config": {
-                "model_name": "/your_model_path/llmlingua-2-bert-base-multilingual-cased-meetingbank",
-                "device_map": "cuda",
-                "use_llmlingua2": true
-            }
-        }
-    },
-    "topic_segment": true,
-    "precomp_topic_shared": true,
-    "topic_segmenter": {
-        "model_name": "llmlingua-2"
+    "nuextract_config": {
+        "model_name": "numind/NuExtract-2.0-2B",
+        "max_facts": 12,
+        "max_new_tokens": 768,
+        "use_examples": true,
+        "max_examples": 9,
+        "device_map": "auto"
     },
     "messages_use": "user_only",
     "metadata_generate": true,
@@ -48,8 +40,10 @@
     },
     "update": "offline",
     "logging": {
-        "level": "DEBUG",
-        "file_enabled": true,
-        "log_dir": "./logs/20250101_000000"
+        "level": "INFO",
+        "file_enabled": false,
+        "log_dir": "../log",
+        "log_filename_prefix": "mcp_example",
+        "console_enabled": true
     }
 }

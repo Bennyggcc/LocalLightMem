@@ -31,8 +31,8 @@ API_KEYS = [
 API_BASE_URL = ''
 LLM_MODEL = 'gpt-4o-mini'
 
-# Model Paths
-LLMLINGUA_MODEL_PATH = '/path/to/llmlingua-model'
+# Model paths (NuExtract loads from HuggingFace or override with a local path string)
+NUEXTRACT_MODEL_PATH = "numind/NuExtract-2.0-2B"
 EMBEDDING_MODEL_PATH = '/path/to/embedding-model'
 
 # Data Configuration
@@ -52,10 +52,10 @@ USE_PROCESS_POOL = True
 
 # ============ Arguments ============
 def parse_args():
-    parser = argparse.ArgumentParser(description="Parallel Memory Building with LightMem")
+    parser = argparse.ArgumentParser(description="Parallel Memory Building with LocalLightMem")
     parser.add_argument('--extraction_mode', type=str, default='flat', 
                        choices=['flat', 'event'], 
-                       help='Extraction mode for LightMem')
+                       help='Extraction mode for LocalLightMem')
     parser.add_argument('--enable_summary', action='store_true', 
                        help='Whether to generate summaries')
     parser.add_argument('--summary_time_window', type=int, default=3600, 
@@ -156,26 +156,13 @@ def extract_locomo_sessions(conversation_dict):
 
 def load_lightmem(collection_name, api_key, args, base_dir=QDRANT_POST_UPDATE_DIR):
     config = {
-        "pre_compress": True,
-        "pre_compressor": {
-            "model_name": "llmlingua-2",
-            "configs": {
-                "llmlingua_config": {
-                    "model_name": LLMLINGUA_MODEL_PATH,
-                    "device_map": "cuda",
-                    "use_llmlingua2": True,
-                },
-                "compress_config": {
-                    "instruction": "",
-                    "rate": 0.6,
-                    "target_token": -1
-                },
-            }
-        },
-        "topic_segment": True,
-        "precomp_topic_shared": True,
-        "topic_segmenter": {
-            "model_name": "llmlingua-2",
+        "nuextract_config": {
+            "model_name": NUEXTRACT_MODEL_PATH,
+            "max_facts": 12,
+            "max_new_tokens": 768,
+            "use_examples": True,
+            "max_examples": 9,
+            "device_map": "auto",
         },
         "messages_use": "user_only",
         "metadata_generate": True,

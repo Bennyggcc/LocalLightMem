@@ -1,9 +1,6 @@
 import os
-from pydantic import BaseModel, Field, model_validator
-from typing import Any, Dict, Optional, Literal
-from pydantic import ValidationError
-from lightmem.configs.pre_compressor.base import PreCompressorConfig
-from lightmem.configs.topic_segmenter.base import TopicSegmenterConfig
+from pydantic import BaseModel, Field, ConfigDict
+from typing import Optional, Literal
 from lightmem.configs.memory_manager.base import MemoryManagerConfig
 from lightmem.configs.text_embedder.base import TextEmbedderConfig
 from lightmem.configs.multimodal_embedder.base import MMEmbedderConfig
@@ -13,34 +10,46 @@ from lightmem.configs.logging.base import LoggingConfig
 
 lightmem_dir = ""
 
+
+class NuExtractConfig(BaseModel):
+    model_name: str = Field(
+        default="numind/NuExtract-2.0-2B",
+        description="HuggingFace model name or local path for NuExtract.",
+    )
+    max_facts: int = Field(
+        default=12,
+        description="Maximum facts extracted from one session.",
+    )
+    max_new_tokens: int = Field(
+        default=768,
+        description="Maximum generated tokens for one NuExtract call.",
+    )
+    use_examples: bool = Field(
+        default=True,
+        description="Whether to include compact few-shot examples.",
+    )
+    max_examples: int = Field(
+        default=9,
+        description="Maximum few-shot examples included in the prompt (matches test_SLM_summary_NuExtract defaults).",
+    )
+    device_map: str = Field(
+        default="auto",
+        description="Transformers device_map used when loading NuExtract.",
+    )
+
+
 class BaseMemoryConfigs(BaseModel):
-    pre_compress: Optional[bool] = Field(
-        default=False,
-        description="If True, enable pre-compression; otherwise disable it."
-    )
-    pre_compressor: Optional[PreCompressorConfig] = Field(
-        default=None,
-        description="Configuration for the compress model (active only if pre_compress=True)."
-    )
-    topic_segment: Optional[bool] = Field(
-        default=False,
-        description="If True, enable topic segmentation; otherwise disable it."
-    )
-    precomp_topic_shared: Optional[bool] = Field(
-        default=False,
-        description="",
-    )
-    topic_segmenter: Optional[TopicSegmenterConfig] = Field(
-        default=None,
-        description="Configuration for the topic segmenter (active only if topic_segment=True)."
+    model_config = ConfigDict(extra="ignore")
+
+    nuextract_config: NuExtractConfig = Field(
+        default_factory=NuExtractConfig,
+        description="NuExtract: session-level structured fact extraction loaded in LightMemory.",
     )
     messages_use: Optional[Literal["user_only", "assistant_only", "hybrid"]] = Field(
         default="user_only",
-        description="Specifies which messages to use for subsequent metadata generation and text summarization. "
-                    "Choices: "
-                    "'user_only' - only user messages are processed; "
-                    "'assistant_only' - only assistant messages are processed; "
-                    "'hybrid' - both user and assistant messages are processed."
+        description="NuExtract add_memory path always feeds user-only utterances regardless of this value. "
+                    "Field kept for config compatibility / other tooling. Choices: "
+                    "'user_only' | 'assistant_only' | 'hybrid'."
     )
     metadata_generate: Optional[bool] = Field(
         default=True,
@@ -105,7 +114,7 @@ class BaseMemoryConfigs(BaseModel):
     )
     graph_mem: Optional[bool] = Field(
         default=False,
-        description="If True, enable topic segmentation; otherwise disable it."
+        description="If True, enable graph memory (GraphMem); otherwise disable it."
     )
     version: Optional[str] = Field(
         description="The version of the API",
@@ -113,7 +122,7 @@ class BaseMemoryConfigs(BaseModel):
     )
     logging: Optional[LoggingConfig] = Field(
         default=None,
-        description="Logging configuration for the LightMem system."
+        description="Logging configuration for the LocalLightMem system."
     )
     extraction_mode: Optional[Literal["flat", "event"]] = Field(
         default="flat",

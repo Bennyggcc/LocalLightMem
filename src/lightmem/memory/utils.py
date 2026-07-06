@@ -199,6 +199,16 @@ def resolve_tokenizer(tokenizer_or_name: Union[str, Any]) -> Union[tiktoken.Enco
     # --- Case: fallback ---
     return tiktoken.get_encoding("o200k_base")
 
+
+def extraction_cleaned_facts_list(cleaned_result: Any) -> List[Any]:
+    """NuExtract returns ``{core_facts, facts}``; older paths used a flat list of fact dicts."""
+    if isinstance(cleaned_result, dict) and "facts" in cleaned_result:
+        return list(cleaned_result.get("facts") or [])
+    if isinstance(cleaned_result, list):
+        return cleaned_result
+    return []
+
+
 def convert_extraction_results_to_memory_entries(
     extracted_results: List[Optional[Dict]],
     timestamps_list: List,
@@ -224,11 +234,13 @@ def convert_extraction_results_to_memory_entries(
     """
     memory_entries = []
 
-    extracted_memory_entry = [
-        item["cleaned_result"]
-        for item in extracted_results
-        if item and item.get("cleaned_result")
-    ]
+    extracted_memory_entry = []
+    for item in extracted_results:
+        if not item or not item.get("cleaned_result"):
+            continue
+        facts_only = extraction_cleaned_facts_list(item["cleaned_result"])
+        if facts_only:
+            extracted_memory_entry.append(facts_only)
 
     for batch_idx, topic_memory in enumerate(extracted_memory_entry):
         if not topic_memory:

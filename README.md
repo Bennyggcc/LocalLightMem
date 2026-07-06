@@ -4,19 +4,19 @@
     <img src="./figs/lightmem_logo_light.png" width="60%" height="40%" />
   </picture>
 </div>
-<h1 align="center"> LightMem: Lightweight and Efficient Memory-Augmented Generation </h1>
+<h1 align="center"> LocalLightMem: Lightweight and Efficient Memory-Augmented Generation </h1>
 
 <p align="center">
   <a href="https://arxiv.org/abs/2510.18866">
     <img src="https://img.shields.io/badge/arXiv-Paper-red" alt="arXiv">
   </a>
-  <a href="https://github.com/zjunlp/LightMem">
-    <img src="https://img.shields.io/github/stars/zjunlp/LightMem?style=social" alt="GitHub Stars">
+  <a href="https://github.com/zjunlp/LocalLightMem">
+    <img src="https://img.shields.io/github/stars/zjunlp/LocalLightMem?style=social" alt="GitHub Stars">
   </a>
-  <a href="https://github.com/zjunlp/LightMem/blob/main/LICENSE">
+  <a href="https://github.com/zjunlp/LocalLightMem/blob/main/LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT">
   </a>
-  <img src="https://img.shields.io/github/last-commit/zjunlp/LightMem?color=blue" alt="Last Commit">
+  <img src="https://img.shields.io/github/last-commit/zjunlp/LocalLightMem?color=blue" alt="Last Commit">
   <img src="https://img.shields.io/badge/PRs-Welcome-red" alt="PRs Welcome">
 </p>
 
@@ -24,7 +24,7 @@
 
 ---
 
-**LightMem** is a lightweight and efficient memory management framework designed for Large Language Models and AI Agents. It provides a simple yet powerful memory storage, retrieval, and update mechanism to help you quickly build intelligent applications with long-term memory capabilities.
+**LocalLightMem** is a lightweight and efficient memory management framework designed for Large Language Models and AI Agents. It provides a simple yet powerful memory storage, retrieval, and update mechanism to help you quickly build intelligent applications with long-term memory capabilities.
 
 * 🚀 **Lightweight & Efficient**
   <br> Minimalist design with minimal resource consumption and fast response times
@@ -45,13 +45,13 @@
 ## 📢 News
 - **[2026-03-21]**: 🚀 We provide a more comprehensive [baseline evaluation framework](https://github.com/zjunlp/MemBase), supporting the benchmarking of memory layers such as Mem0, A-MEM, EverMemOS, LangMem on multiple datasets like LoCoMo and LongMemEval.
 - **[2026-02-15]**: 🚀 **[StructMem](./StructMem.md)** is released: A hierarchical memory framework that preserves event-level memory bindings and cross-event memory connections. 
-- **[2026-01-26]**: 🎉🎉🎉 [**LightMem: Lightweight and Efficient Memory-Augmented Generation**](https://arxiv.org/abs/2510.18866) has been accepted by **ICLR 2026**!
-- **[2026-01-17]**: 🚀 We provide a comprehensive [baseline evaluation framework](https://github.com/zjunlp/LightMem/blob/main/src/lightmem/memory_toolkits/readme.md), supporting the benchmarking of memory layers such as Mem0, A-MEM, and LangMem on multiple datasets like LoCoMo and LongMemEval.
+- **[2026-01-26]**: 🎉🎉🎉 [**LocalLightMem: Lightweight and Efficient Memory-Augmented Generation**](https://arxiv.org/abs/2510.18866) has been accepted by **ICLR 2026**!
+- **[2026-01-17]**: 🚀 We provide a comprehensive [baseline evaluation framework](https://github.com/zjunlp/LocalLightMem/blob/main/src/lightmem/memory_toolkits/readme.md), supporting the benchmarking of memory layers such as Mem0, A-MEM, and LangMem on multiple datasets like LoCoMo and LongMemEval.
 - **[2025-12-09]**: 🎬 Released a **[Demo Video](#demo)** showcasing long-context handling, along with comprehensive **[Tutorial Notebooks](./tutorial-notebooks/)** for various scenarios!
-- **[2025-11-30]**: 🚌 LightMem now supports calling multiple tools provided by its [**MCP Server**](https://github.com/zjunlp/LightMem/blob/main/mcp/server.py).
-- **[2025-11-26]**: 🚀 Added full **LoCoMo** dataset support, delivering strong [results](https://github.com/zjunlp/LightMem?tab=readme-ov-file#locomo) with leading performance and efficiency! Here is the [**reproduction script**](https://github.com/zjunlp/LightMem/blob/main/experiments/locomo/readme.md)!
-- **[2025-11-09]**: ✨ LightMem now supports local deployment via [**Ollama**](https://github.com/zjunlp/LightMem/blob/main/src/lightmem/factory/memory_manager/ollama.py), [**vLLM**](https://github.com/zjunlp/LightMem/blob/main/src/lightmem/factory/memory_manager/vllm_offline.py), and [**Transformers**](https://github.com/zjunlp/LightMem/blob/main/src/lightmem/factory/memory_manager/transformers.py) auto-loading!
-- **[2025-10-12]**: 🎉 LightMem project is officially Open-Sourced!
+- **[2025-11-30]**: 🚌 LocalLightMem now supports calling multiple tools provided by its [**MCP Server**](https://github.com/zjunlp/LocalLightMem/blob/main/mcp/server.py).
+- **[2025-11-26]**: 🚀 Added full **LoCoMo** dataset support, delivering strong [results](https://github.com/zjunlp/LocalLightMem?tab=readme-ov-file#locomo) with leading performance and efficiency! Here is the [**reproduction script**](https://github.com/zjunlp/LocalLightMem/blob/main/experiments/locomo/readme.md)!
+- **[2025-11-09]**: ✨ LocalLightMem now supports local deployment via [**Ollama**](https://github.com/zjunlp/LocalLightMem/blob/main/src/lightmem/factory/memory_manager/ollama.py), [**vLLM**](https://github.com/zjunlp/LocalLightMem/blob/main/src/lightmem/factory/memory_manager/vllm_offline.py), and [**Transformers**](https://github.com/zjunlp/LocalLightMem/blob/main/src/lightmem/factory/memory_manager/transformers.py) auto-loading!
+- **[2025-10-12]**: 🎉 LocalLightMem project is officially Open-Sourced!
 
 
 <span id='reproduction'/>
@@ -62,15 +62,15 @@ We provide lightweight, ready-to-run scripts for reproducing results on **LoCoMo
 
 | Dataset                  | Description                                                                  | Script                                                                                                         | Result |
 | :----------------------- | :--------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------| :---------------------------------------------|
-| **LongMemEval**          | Run LightMem on LongMemEval, including evaluation and offline memory update. | [run_lightmem_longmemeval.md](https://github.com/zjunlp/LightMem/blob/main/experiments/longmemeval/readme.md)  |  [LongMemEval Results](https://github.com/zjunlp/LightMem/blob/main/experiments/longmemeval/readme.md#results) |
-| **LoCoMo**               | Scripts for reproducing LightMem results on LoCoMo.                          | [run_lightmem_locomo.md](https://github.com/zjunlp/LightMem/blob/main/experiments/locomo/readme.md)            |  [LoCoMo Results](https://github.com/zjunlp/LightMem/blob/main/experiments/locomo/readme.md#results)      |
-| **LongMemEval & LoCoMo** | Unified baseline scripts for running both datasets.                          | [run_baselines.md](https://github.com/zjunlp/LightMem/blob/main/src/lightmem/memory_toolkits/readme.md)        |  [Baseline Results](#experimental-results)    |
+| **LongMemEval**          | Run LocalLightMem on LongMemEval, including evaluation and offline memory update. | [run_lightmem_longmemeval.md](https://github.com/zjunlp/LocalLightMem/blob/main/experiments/longmemeval/readme.md)  |  [LongMemEval Results](https://github.com/zjunlp/LocalLightMem/blob/main/experiments/longmemeval/readme.md#results) |
+| **LoCoMo**               | Scripts for reproducing LocalLightMem results on LoCoMo.                          | [run_lightmem_locomo.md](https://github.com/zjunlp/LocalLightMem/blob/main/experiments/locomo/readme.md)            |  [LoCoMo Results](https://github.com/zjunlp/LocalLightMem/blob/main/experiments/locomo/readme.md#results)      |
+| **LongMemEval & LoCoMo** | Unified baseline scripts for running both datasets.                          | [run_baselines.md](https://github.com/zjunlp/LocalLightMem/blob/main/src/lightmem/memory_toolkits/readme.md)        |  [Baseline Results](#experimental-results)    |
 
 <span id='baseline-evaluation'/>
 
 ## 🧪 Baseline Evaluation
 
-We provide a comprehensive [baseline evaluation framework](https://github.com/zjunlp/LightMem/blob/main/src/lightmem/memory_toolkits/readme.md), supporting the benchmarking of memory layers such as Mem0, A-MEM, and LangMem on multiple datasets like LoCoMo and LongMemEval.
+We provide a comprehensive [baseline evaluation framework](https://github.com/zjunlp/LocalLightMem/blob/main/src/lightmem/memory_toolkits/readme.md), supporting the benchmarking of memory layers such as Mem0, A-MEM, and LangMem on multiple datasets like LoCoMo and LongMemEval.
 
 <span id='demo'/>
 
@@ -85,13 +85,13 @@ We provide ready-to-use Jupyter notebooks corresponding to the demo and other us
 | :--- | :--- | :--- |
 | **Travel Planning** | A complete guide to building a travel agent with memory. | [LightMem_Example_travel.ipynb](./tutorial-notebooks/LightMem_Example_travel.ipynb) |
 | **Code Assistant** | A complete guide to building a code agent with memory. | [LightMem_Example_code.ipynb](./tutorial-notebooks/LightMem_Example_code.ipynb) |
-| **LongMemEval** | A tutorial on how to run evaluations on LongMemEval benchmarks using LightMem. | [LightMem_Example_longmemeval.ipynb](./tutorial-notebooks/LightMem_Example_longmemeval.ipynb) |
+| **LongMemEval** | A tutorial on how to run evaluations on LongMemEval benchmarks using LocalLightMem. | [LightMem_Example_longmemeval.ipynb](./tutorial-notebooks/LightMem_Example_longmemeval.ipynb) |
 
 
 <span id='todo'/>
 
 ## ☑️ Todo List
-LightMem is continuously evolving! Here's what's coming:
+LocalLightMem is continuously evolving! Here's what's coming:
     
 - Offline Pre-computation of KV Cache for Update (Lossless)
 - Online Pre-computation of KV Cache Before Q&A (Lossy)
@@ -127,8 +127,8 @@ LightMem is continuously evolving! Here's what's coming:
 #### Option 1: Install from Source 
 ```bash
 # Clone the repository
-git clone https://github.com/zjunlp/LightMem.git
-cd LightMem
+git clone https://github.com/zjunlp/LocalLightMem.git
+cd LocalLightMem
 
 # Create virtual environment
 conda create -n lightmem python=3.11 -y
@@ -162,17 +162,17 @@ python run_lightmem_qwen.py
 ## 🏗️ Architecture
 
 ### 🗺️ Core Modules Overview
-LightMem adopts a modular design, breaking down the memory management process into several pluggable components. The core directory structure exposed to users is outlined below, allowing for easy customization and extension:
+LocalLightMem adopts a modular design, breaking down the memory management process into several pluggable components. The core directory structure exposed to users is outlined below, allowing for easy customization and extension:
 
 ```python
-LightMem/
+LocalLightMem/
 ├── src/lightmem/            # Main package
 │   ├── __init__.py          # Package initialization
 │   ├── configs/             # Configuration files
 │   ├── factory/             # Factory methods
 │   ├── memory/              # Core memory management
 │   └── memory_toolkits/     # Memory toolkits
-├── mcp/                     # LightMem MCP server
+├── mcp/                     # LocalLightMem MCP server
 ├── experiments/             # Experiment scripts
 ├── datasets/                # Datasets files
 └── examples/                # Examples
@@ -195,7 +195,7 @@ The following table lists the backends values currently recognized by each confi
 
 ## 💡 Examples
 
-### Initialize LightMem
+### Initialize LocalLightMem
 ```python
 import os
 from datetime import datetime
@@ -324,11 +324,11 @@ print(related_memories)
 
 ### MCP Server
 
-LightMem also supports the Model Context Protocol ([MCP](https://modelcontextprotocol.io/docs/getting-started/intro)) server:
+LocalLightMem also supports the Model Context Protocol ([MCP](https://modelcontextprotocol.io/docs/getting-started/intro)) server:
 
 ```bash
 # Running at Root Directory
-cd LightMem
+cd LocalLightMem
 
 # Environment
 pip install '.[mcp]'
@@ -345,7 +345,7 @@ The MCP config `json` file of your local client may looks like:
 ```json
 {
   "yourMcpServers": {
-    "LightMem": {
+    "LocalLightMem": {
       "url": "http://127.0.0.1:8000/mcp",
       "otherParameters": "..."
     }
@@ -476,7 +476,7 @@ backbone: `qwen3-30b-a3b-instruct-2507`, judge model: `qwen2.5-32b-instruct`
 
 ## ⚙️ Configuration
 
-All behaviors of LightMem are controlled via the BaseMemoryConfigs configuration class. Users can customize aspects like pre-processing, memory extraction, retrieval strategy, and update mechanisms by providing a custom configuration.
+All behaviors of LocalLightMem are controlled via the BaseMemoryConfigs configuration class. Users can customize aspects like pre-processing, memory extraction, retrieval strategy, and update mechanisms by providing a custom configuration.
 
 #### Key Configuration Options (Usage)
 

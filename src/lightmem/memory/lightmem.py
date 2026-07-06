@@ -9,17 +9,20 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, Literal, Optional, List, Tuple, Union
 from pydantic import ValidationError
 from lightmem.configs.base import BaseMemoryConfigs
-from lightmem.factory.pre_compressor.factory import PreCompressorFactory
-from lightmem.factory.topic_segmenter.factory import TopicSegmenterFactory
 from lightmem.factory.memory_manager.factory import MemoryManagerFactory
 from lightmem.factory.text_embedder.factory import TextEmbedderFactory
 from lightmem.factory.retriever.contextretriever.factory import ContextRetrieverFactory
 from lightmem.factory.retriever.embeddingretriever.factory import EmbeddingRetrieverFactory
 from lightmem.factory.retriever.embeddingretriever.qdrant import QdrantConfig
-from lightmem.factory.memory_buffer.sensory_memory import SenMemBufferManager
-from lightmem.factory.memory_buffer.short_term_memory import ShortMemBufferManager
-from lightmem.memory.utils import MemoryEntry, assign_sequence_numbers_with_timestamps, save_memory_entries,convert_extraction_results_to_memory_entries,normalize_extraction_prompts,process_extraction_results
+from lightmem.memory.utils import (
+    MemoryEntry,
+    assign_sequence_numbers_with_timestamps,
+    save_memory_entries,
+    convert_extraction_results_to_memory_entries,
+    extraction_cleaned_facts_list,
+)
 from lightmem.memory.prompts import METADATA_GENERATE_PROMPT, UPDATE_PROMPT
+from lightmem.memory.nuextract import NuExtractSessionExtractor
 from lightmem.configs.logging.utils import get_logger
 
 GLOBAL_TOPIC_IDX = 0
@@ -110,20 +113,16 @@ class LightMemory:
         """
         Initialize a LightMemory instance.
 
-        This constructor initializes various memory-related components based on the provided configuration (`config`), 
-        including the memory manager, optional pre-compressor, optional topic segmenter, text embedder, 
-        and retrievers based on the configured strategies.
-
-        This design supports flexible extension of the memory system, making it easy to integrate 
-        different processing and retrieval capabilities.
+        This constructor initializes components from ``config``: NuExtract performs session-level fact
+        extraction, plus the memory manager, optional
+        text embedder, and retrievers.
 
         Args:
             config (BaseMemoryConfigs): The configuration object for the memory system, 
                 containing initialization parameters for all submodules.
 
         Components initialized:
-            - compressor (optional): Pre-compression model if pre_compress=True
-            - segmenter (optional): Topic segmentation model if topic_segment=True
+            - nuextractor: NuExtract model for extracting structured facts per session
             - manager: Memory management model for metadata generation and text summarization
             - text_embedder (optional): Text embedding model if index_strategy is 'embedding' or 'hybrid'
             - retrieve_strategy (optional): Retrieval strategy ('context', 'embedding', or 'hybrid')
@@ -161,16 +160,18 @@ class LightMemory:
         self.logger.info("Token statistics tracking initialized")
         
         self.config = config
-        if self.config.pre_compress:
-            self.logger.info("Initializing pre-compressor")
-            self.compressor = PreCompressorFactory.from_config(self.config.pre_compressor)
-        if self.config.topic_segment:
-            self.logger.info("Initializing topic segmenter")
-            self.segmenter = TopicSegmenterFactory.from_config(self.config.topic_segmenter, self.config.precomp_topic_shared, self.compressor)
-            self.senmem_buffer_manager = SenMemBufferManager(max_tokens=self.segmenter.buffer_len, tokenizer=self.segmenter.tokenizer)
+        self.logger.info("Initializing NuExtract session extractor (loads HF weights here, like test_SLM_summary_NuExtract.load_model)")
+        self.nuextractor = NuExtractSessionExtractor.from_config(
+            self.config.nuextract_config,
+            log=self.logger,
+        )
+        self.logger.info(
+            "NuExtract session extractor ready model_name=%r id(model)=%s",
+            getattr(self.nuextractor, "model_name", None),
+            id(self.nuextractor.model),
+        )
         self.logger.info("Initializing memory manager")
         self.manager = MemoryManagerFactory.from_config(self.config.memory_manager)
-        self.shortmem_buffer_manager = ShortMemBufferManager(max_tokens = 512, tokenizer=getattr(self.manager, "tokenizer", self.manager.config.model))
         if self.config.index_strategy == 'embedding' or self.config.index_strategy == 'hybrid':
             self.logger.info("Initializing text embedder")
             self.text_embedder = TextEmbedderFactory.from_config(self.config.text_embedder)
@@ -189,7 +190,39 @@ class LightMemory:
             from .graph import GraphMem
             self.logger.info("Initializing graph memory")
             self.graph = GraphMem(self.config.graph_mem)
-        self.logger.info("LightMemory initialization completed successfully")
+        self.logger.info(
+            "LightMemory initialization completed successfully; "
+            f"resolved module path (verify debugger uses this file): {__file__}"
+        )
+        self._add_memory_buffer: List[Dict[str, Any]] = []
+        self._add_memory_user_turn_window: int = 5  # 用户窗口大小
+
+    @staticmethod
+    def _split_first_n_user_turns(
+        messages: List[Dict[str, Any]], n: int
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        """
+        Split off the prefix that contains exactly ``n`` user turns from the start of ``messages``.
+        Each turn is one ``user`` message plus an immediately following ``assistant`` message when present.
+        Leading non-user messages are skipped when scanning for turns.
+        If fewer than ``n`` user turns exist, returns ``([], messages[:])`` (caller keeps full buffer).
+        """
+        if n <= 0 or not messages:
+            return [], messages[:]
+        i = 0
+        users = 0
+        while i < len(messages) and users < n:
+            if messages[i].get("role") != "user":
+                i += 1
+                continue
+            users += 1
+            end = i + 1
+            if end < len(messages) and messages[end].get("role") == "assistant":
+                end += 1
+            if users == n:
+                return messages[:end], messages[end:]
+            i = end
+        return [], messages[:]
 
     @classmethod
     def from_config(cls, config: Dict[str,Any]):
@@ -212,60 +245,42 @@ class LightMemory:
         """
         Add new memory entries from message history.
 
-        This method serves as the main pipeline for constructing new memory units from 
-        incoming messages. It performs message normalization, optional pre-compression,
-        segmentation, and knowledge extraction to produce structured memory entries.
+        Normalizes timestamps, appends to an internal message buffer, and runs NuExtract when the
+        buffer contains ``self._add_memory_user_turn_window`` user turns (user message plus optional
+        following assistant). NuExtract consumes user-side text from each flushed chunk.
 
-        The process is as follows:
-          1. Normalize input messages with standardized timestamps and session tracking.
-          2. Optionally compress messages using the pre-defined compression model (if enabled).
-          3. If topic segmentation is enabled, split messages into coherent segments and add them to the sentence-level buffer.
-          4. Trigger memory extraction based on configured thresholds or forced flags.
-          5. Optionally perform metadata summarization using an external model if enabled.
-          6. Convert extracted results into `MemoryEntry` objects and update memory storage
-             (either in online or offline mode depending on configuration).
+        The process is:
+          1. Normalize messages (session timestamps and per-turn ordering).
+          2. Append to ``self._add_memory_buffer``; repeatedly pop prefixes of exactly ``window`` user
+             turns and run NuExtract on each.
+          3. If ``force_extract`` or ``force_segment`` is True, flush any remaining buffer with NuExtract.
 
         Args:
             messages (dict or List[dict]): Input message(s) to process.
-            METADATA_GENERATE_PROMPT: Custom prompt(s) for extraction. Supports multiple formats:
-                - str: Legacy format for flat mode (single factual prompt)
-                    Example: METADATA_GENERATE_PROMPT="Your extraction prompt..."
-                - dict: New format supporting multiple perspectives
-                    For flat mode: {"factual": "..."}
-                    For event mode: {"factual": "...", "relational": "..."}
-                - None: Use default prompts based on self.config.extraction_mode
-            force_segment (bool, optional): If True, forces segmentation regardless of buffer conditions.
-            force_extract (bool, optional): If True, forces memory extraction even if thresholds are not met.
+            METADATA_GENERATE_PROMPT: Unused (kept for call-site compatibility).
+            force_segment (bool, optional): If True, flush buffered remainder after this call.
+            force_extract (bool, optional): If True, flush buffered remainder after this call.
 
         Returns:
             dict: A dictionary containing the intermediate results of the memory addition pipeline.
                   Typically includes:
-                    - `"add_input_prompt"`: List of input prompts used for metadata generation (if enabled)
-                    - `"add_output_prompt"`: Corresponding output results from metadata generation
-                    - `"api_call_nums"`: Number of API calls made for extraction/summarization
-                    - (In early termination cases) A segmentation result dict with keys such as
-                      `"triggered"`, `"cut_index"`, `"boundaries"`, and `"emitted_messages"`
+                    - `"add_input_prompt"`: NuExtract textual prompt/document
+                    - `"add_output_prompt"`: NuExtract 规整后的 ``core_facts`` JSON（与 ``nuextract_simple_result.json`` 同形），非模型原始 subject/relation JSON
+                    - `"api_call_nums"`: NuExtract inference count for this call
 
         Notes:
-            - If `self.config.pre_compress` is True, messages will first be token-compressed before segmentation.
-            - If `self.config.topic_segment` is disabled, the function returns early with segmentation info only.
             - Memory extraction results are wrapped into `MemoryEntry` objects containing timestamps,
               weekdays, and extracted factual content.
             - Depending on `self.config.update`, the function triggers either online or offline memory updates.
         """
-        extract_prompts = normalize_extraction_prompts(
-            prompts=METADATA_GENERATE_PROMPT,
-            extraction_mode=self.config.extraction_mode,
-            logger=self.logger
-        )
-        
         call_id = f"add_memory_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
         self.logger.info(f"========== START {call_id} ==========")
+        self.logger.info(f"[{call_id}] add_memory: NuExtract pipeline; source={__file__}")
         self.logger.info(f"force_segment={force_segment}, force_extract={force_extract}")
-        result = {
+        result: Dict[str, Any] = {
             "add_input_prompt": [],
             "add_output_prompt": [],
-            "api_call_nums": 0
+            "api_call_nums": 0,
         }
         self.logger.debug(f"[{call_id}] Raw input type: {type(messages)}")
         if isinstance(messages, list):
@@ -273,91 +288,109 @@ class LightMemory:
         normalizer = MessageNormalizer(offset_ms=500)
         msgs = normalizer.normalize_messages(messages)
         self.logger.debug(f"[{call_id}] Normalized messages sample: {json.dumps(msgs)}")
-        if self.config.pre_compress:
-            if hasattr(self.compressor, "tokenizer") and self.compressor.tokenizer is not None:
-                args = (msgs, self.compressor.tokenizer)
-            elif self.config.topic_segment and hasattr(self.segmenter, "tokenizer") and self.segmenter.tokenizer is not None:
-                args = (msgs, self.segmenter.tokenizer)
-            else:
-                args = (msgs,)
-            # fixed: empty 'content' in the 'messages' of 'compress(*args)'
-            compressed_messages = self.compressor.compress(*args)
-            cfg = getattr(self.compressor, "config", None)
-            target_rate = None
-            if cfg is not None:
-                if hasattr(cfg, 'entropy_config') and isinstance(cfg.entropy_config, dict):
-                    target_rate = cfg.entropy_config.get('compress_rate')
-                elif hasattr(cfg, 'compress_config') and isinstance(cfg.compress_config, dict):
-                    target_rate = cfg.compress_config.get('rate')
-            self.logger.info(f"[{call_id}] Target compression rate: {target_rate}")
-            self.logger.debug(f"[{call_id}] Compressed messages sample: {json.dumps(compressed_messages)}")
-        else:
-            compressed_messages = msgs
-            self.logger.info(f"[{call_id}] Pre-compression disabled, using normalized messages")
-        
-        if not self.config.topic_segment:
-            # TODO:
-            self.logger.info(f"[{call_id}] Topic segmentation disabled, returning emitted messages")
-            return {
-                "triggered": True,
-                "cut_index": len(msgs),
-                "boundaries": [0, len(msgs)],
-                "emitted_messages": msgs,
-                "carryover_size": 0,
-            }
+        self._add_memory_buffer.extend(msgs)
+        user_in_buffer = sum(1 for m in self._add_memory_buffer if m.get("role") == "user")
+        self.logger.info(
+            f"[{call_id}] add_memory buffer: total_msgs={len(self._add_memory_buffer)}, "
+            f"user_turns={user_in_buffer}, window={self._add_memory_user_turn_window}"
+        )
+        flush_tail = force_extract or force_segment
+        chunk_idx = 0
+        win = self._add_memory_user_turn_window
+        while True:
+            chunk, self._add_memory_buffer = self._split_first_n_user_turns(self._add_memory_buffer, win)
+            if not chunk:
+                break
+            chunk_idx += 1
+            self._add_memory_with_nuextract(
+                msgs=chunk,
+                call_id=f"{call_id}_nuextract_w{win}_{chunk_idx}",
+                result=result,
+            )
+        if flush_tail and self._add_memory_buffer:
+            tail = self._add_memory_buffer
+            self._add_memory_buffer = []
+            chunk_idx += 1
+            self.logger.info(
+                f"[{call_id}] Flushing tail after flags: msgs={len(tail)}, "
+                f"user_turns={sum(1 for m in tail if m.get('role') == 'user')}"
+            )
+            self._add_memory_with_nuextract(
+                msgs=tail,
+                call_id=f"{call_id}_nuextract_tail_{chunk_idx}",
+                result=result,
+            )
+        elif self._add_memory_buffer:
+            self.logger.info(
+                f"[{call_id}] NuExtract deferred: buffer holds "
+                f"{sum(1 for m in self._add_memory_buffer if m.get('role') == 'user')} user turn(s) "
+                f"(<{win}); set force_extract or force_segment to flush."
+            )
+        return result
 
-        all_segments = self.senmem_buffer_manager.add_messages(compressed_messages, self.segmenter, self.text_embedder)
+    def _add_memory_with_nuextract(
+        self,
+        msgs: List[Dict[str, Any]],
+        call_id: str,
+        result: Dict[str, Any],
+        ) -> Dict[str, Any]:
+        """
+        NuExtract-only extraction for one normalized session:
 
-        if force_segment:
-            all_segments = self.senmem_buffer_manager.cut_with_segmenter(self.segmenter, self.text_embedder, force_segment)
-        
-        if not all_segments:
-            self.logger.debug(f"[{call_id}] No segments generated, returning empty result")
-            return result # TODO
+        Facts are decoded from NuExtract directly; embeddings for topic segmentation are not used.
+        """
+        if not msgs:
+            self.logger.debug(f"[{call_id}] No normalized messages for NuExtract")
+            return result
 
-        self.logger.info(f"[{call_id}] Generated {len(all_segments)} segments")
-        self.logger.debug(f"[{call_id}] Segments sample: {json.dumps(all_segments)}")
+        extract_list = [[msgs]]
 
-        extract_trigger_num, extract_list = self.shortmem_buffer_manager.add_segments(all_segments, self.config.messages_use, force_extract)
-
-        if extract_trigger_num == 0:
-            self.logger.debug(f"[{call_id}] Extraction not triggered, returning result")
-            return result # TODO 
-        
         global GLOBAL_TOPIC_IDX
-        topic_id_mapping = []
-        for api_call_segments in extract_list:
-            api_call_topic_ids = []
-            for topic_segment in api_call_segments:
-                api_call_topic_ids.append(GLOBAL_TOPIC_IDX)
-                GLOBAL_TOPIC_IDX += 1
-            topic_id_mapping.append(api_call_topic_ids)
-        self.logger.debug(f"topic_id_mapping: {topic_id_mapping}")
-        self.logger.info(f"[{call_id}] Assigned global topic IDs: total={sum(len(x) for x in topic_id_mapping)}, mapping={topic_id_mapping}")
-        self.logger.info(f"[{call_id}] Extraction triggered {extract_trigger_num} times, extract_list length: {len(extract_list)}")
-        extract_list, timestamps_list, weekday_list, speaker_list, topic_id_map = assign_sequence_numbers_with_timestamps(extract_list, offset_ms=500, topic_id_mapping=topic_id_mapping)
-        self.logger.debug(f"[{call_id}] Extract list sample: {json.dumps(extract_list)}")
-        max_source_ids = [sum(1 for seg in batch for msg in seg if msg.get("role") == "user") - 1 for batch in extract_list]
-        self.logger.info(f"[{call_id}] Batch max_source_ids: {max_source_ids}")
-        if self.config.metadata_generate and self.config.text_summary:
-            self.logger.info(f"[{call_id}] Starting metadata generation")
-            extracted_results = self.manager.meta_text_extract(
-                extract_list=extract_list,
-                messages_use=self.config.messages_use,
-                topic_id_mapping=topic_id_mapping,
-                extraction_mode=self.config.extraction_mode,
-                custom_prompts=extract_prompts  
-            )
-            # ============ API token Consumption ============
-            process_extraction_results(
-                extracted_results=extracted_results,
-                token_stats=self.token_stats,
-                result_dict=result,
-                call_id=call_id,
-                logger=self.logger
-            )
-            self.logger.info(f"[{call_id}] Metadata generation completed with {result['api_call_nums']} API calls")
+        topic_id_mapping = [[GLOBAL_TOPIC_IDX]]
+        GLOBAL_TOPIC_IDX += 1
+        self.logger.info(
+            f"[{call_id}] NuExtract enabled; treating the whole session as one segment "
+            f"with topic_id_mapping={topic_id_mapping}"
+        )
 
+        extract_list, timestamps_list, weekday_list, speaker_list, topic_id_map = assign_sequence_numbers_with_timestamps(
+            extract_list,
+            offset_ms=500,
+            topic_id_mapping=topic_id_mapping,
+        )
+        max_source_ids = [
+            sum(1 for seg in batch for msg in seg if msg.get("role") == "user") - 1
+            for batch in extract_list
+        ]
+
+        extraction = self.nuextractor.extract(messages=extract_list[0][0])
+        extracted_results = [
+            {
+                "input_prompt": extraction.get("input_prompt", ""),
+                "output_prompt": extraction.get("output_prompt", ""),
+                "cleaned_result": extraction.get("cleaned_result", []),
+                "usage": None,
+                "entry_type": "nuextract",
+            }
+        ]
+
+        result["add_input_prompt"].append(extraction.get("input_prompt", ""))
+        result["add_output_prompt"].append(extraction.get("output_prompt", ""))
+        result["api_call_nums"] += 1
+
+        _cr = extraction.get("cleaned_result")
+        _n_facts = len(extraction_cleaned_facts_list(_cr))
+        self.logger.info(f"[{call_id}] NuExtract produced {_n_facts} facts")
+        if isinstance(_cr, dict) and "core_facts" in _cr:
+            _dbg = {"core_facts": _cr.get("core_facts"), "facts_count": _n_facts}
+        else:
+            _dbg = _cr
+        self.logger.debug(
+            f"[{call_id}] NuExtract cleaned result: "
+            f"{json.dumps(_dbg, ensure_ascii=False)}"
+        )
+
+        # 添加门控逻辑
         memory_entries = convert_extraction_results_to_memory_entries(
             extracted_results=extracted_results,
             timestamps_list=timestamps_list,
@@ -365,22 +398,15 @@ class LightMemory:
             speaker_list=speaker_list,
             topic_id_map=topic_id_map,
             max_source_ids=max_source_ids,
-            logger=self.logger
+            logger=self.logger,
         )
-        self.logger.info(f"[{call_id}] Created {len(memory_entries)} MemoryEntry objects")
-        for i, mem in enumerate(memory_entries):
-            self.logger.debug(f"[{call_id}] MemoryEntry[{i}]: time={mem.time_stamp}, weekday={mem.weekday}, speaker_id={mem.speaker_id}, speaker_name={mem.speaker_name}, topic_id={mem.topic_id}, memory={mem.memory}")
+        self.logger.info(f"[{call_id}] Created {len(memory_entries)} MemoryEntry objects from NuExtract")
 
         if self.config.update == "online":
             self.online_update(memory_entries)
         elif self.config.update == "offline":
             self.offline_update(memory_entries)
-        
-        self.logger.info(
-            f"[{call_id}] Cumulative token stats - "
-            f"Total API calls: {self.token_stats['add_memory_calls']}, "
-            f"Total tokens: {self.token_stats['add_memory_total_tokens']}"
-        )
+
         return result
 
     def online_update(self, memory_list: List):
@@ -706,7 +732,7 @@ class LightMemory:
             "embedding": {
                 "total_calls": embedder_stats["total_calls"],
                 "total_tokens": embedder_stats["total_tokens"],
-                "note": "Includes topic segmentation + memory indexing. Local models show None for tokens."
+                "note": "Memory indexing embeddings. Local models show None for tokens."
             }
         }
         

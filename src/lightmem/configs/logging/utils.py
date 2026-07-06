@@ -78,7 +78,7 @@ def init_logging(
     logger_levels: Optional[Dict[str, Union[int, str]]] = None,
     suppress_loggers: Optional[List[str]] = None
 ) -> 'LoggingConfig':
-    """Initialize logging configuration for LightMem (convenience function).
+    """Initialize logging configuration for LocalLightMem (convenience function).
     
     Args:
         level: Root logging level.

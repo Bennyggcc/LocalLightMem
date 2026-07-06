@@ -16,7 +16,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 try:
     from lightmem.memory.lightmem import LightMemory
 except ImportError:
-    print("LightMemory module is not found. Please ensure LightMem is properly installed.")
+    print("LightMemory module is not found. Please ensure LocalLightMem is properly installed.")
     sys.exit(1)
 
 
@@ -53,7 +53,7 @@ def get_lightmem_instance() -> LightMemory:
 STATUS_SUCCESS = "success"
 STATUS_ERROR = "error"
 
-mcp = FastMCP("LightMem")
+mcp = FastMCP("LocalLightMem")
 
 @mcp.tool()
 def get_timestamp() -> Dict[str, Any]:
@@ -78,7 +78,7 @@ def get_timestamp() -> Dict[str, Any]:
 @mcp.tool()
 def add_memory(user_input: str, assistant_reply: str, timestamp: Optional[str] = None, force_segment: bool = False, force_extract: bool = False) -> Dict[str, Any]:
     """
-    Add new memory (user input and assistant reply pair) to the LightMem.
+    Add new memory (user input and assistant reply pair) to the LocalLightMem.
 
     Args:
         user_input: User role's input or question
@@ -95,7 +95,7 @@ def add_memory(user_input: str, assistant_reply: str, timestamp: Optional[str] =
     if lightmem_instance is None:
         return {
             "status": STATUS_ERROR,
-            "message": "LightMem is not initialized. Please check the configuration file."
+            "message": "LocalLightMem is not initialized. Please check the configuration file."
         }
 
     try:
@@ -148,7 +148,7 @@ def add_memory(user_input: str, assistant_reply: str, timestamp: Optional[str] =
         ):
             return {
                 "status": STATUS_SUCCESS,
-                "message": "Memory has been successfully added to LightMem.",
+                "message": "Memory has been successfully added to LocalLightMem.",
                 "details": {
                     "add_input_prompt": added_result.get("add_input_prompt", []),
                     "add_output_prompt": added_result.get("add_output_prompt", []),
@@ -158,7 +158,7 @@ def add_memory(user_input: str, assistant_reply: str, timestamp: Optional[str] =
 
         return {
             "status": STATUS_ERROR,
-            "message": "LightMem `add_memory` returned an unexpected structure.",
+            "message": "LocalLightMem `add_memory` returned an unexpected structure.",
             "details": {
                 "raw_return": added_result
             }
@@ -173,7 +173,7 @@ def add_memory(user_input: str, assistant_reply: str, timestamp: Optional[str] =
 @mcp.tool()
 def offline_update(top_k: int = 20, keep_top_n: int = 10, score_threshold: float = 0.8) -> Dict[str, Any]:
     """
-    Update all memory entries by using LightMem's update strategy.
+    Update all memory entries by using LocalLightMem's update strategy.
 
     Args:
         top_k: Number of nearest neighbors to consider for each entry
@@ -188,7 +188,7 @@ def offline_update(top_k: int = 20, keep_top_n: int = 10, score_threshold: float
     if lightmem_instance is None:
         return {
             "status": STATUS_ERROR,
-            "message": "LightMem is not initialized. Please check the configuration file."
+            "message": "LocalLightMem is not initialized. Please check the configuration file."
         }
 
     try:
@@ -214,7 +214,7 @@ def offline_update(top_k: int = 20, keep_top_n: int = 10, score_threshold: float
 @mcp.tool()
 def retrieve_memory(query: str, limit: int = 10, filters: Optional[Any] = {}) -> Dict[str, Any]:
     """
-    Retrieve relevant memory entries from LightMem based on a query.
+    Retrieve relevant memory entries from LocalLightMem based on a query.
 
     Args:
         query: The natural language query string to search for relevant memories
@@ -229,7 +229,7 @@ def retrieve_memory(query: str, limit: int = 10, filters: Optional[Any] = {}) ->
     if lightmem_instance is None:
         return {
             "status": STATUS_ERROR,
-            "message": "LightMem is not initialized. Please check the configuration file."
+            "message": "LocalLightMem is not initialized. Please check the configuration file."
         }
 
     if filters == {}:
@@ -256,7 +256,7 @@ def retrieve_memory(query: str, limit: int = 10, filters: Optional[Any] = {}) ->
 
         return {
             "status": STATUS_SUCCESS,
-            "message": f"LightMem has retrieved {len(related_memories_list)} relevant memories.",
+            "message": f"LocalLightMem has retrieved {len(related_memories_list)} relevant memories.",
             "details": related_memories_list
         }
 
@@ -269,7 +269,7 @@ def retrieve_memory(query: str, limit: int = 10, filters: Optional[Any] = {}) ->
 @mcp.tool()
 def show_lightmem_instance() -> Dict[str, Any]:
     """
-    Show the current LightMem instance's status.
+    Show the current LocalLightMem instance's status.
 
     Returns:
         A dictionary containing the operation result
@@ -279,7 +279,7 @@ def show_lightmem_instance() -> Dict[str, Any]:
     if lightmem_instance is None:
         return {
             "status": STATUS_ERROR,
-            "message": "LightMem is not initialized. Please check the configuration file."
+            "message": "LocalLightMem is not initialized. Please check the configuration file."
         }
 
     try:
@@ -301,7 +301,7 @@ def show_lightmem_instance() -> Dict[str, Any]:
 
         return {
             "status": STATUS_SUCCESS,
-            "message": "LightMem instance details retrieved successfully.",
+            "message": "LocalLightMem instance details retrieved successfully.",
             "details": readable_show
         }
 
@@ -319,7 +319,7 @@ def show_lightmem_instance() -> Dict[str, Any]:
 def main():
     global CONFIG_PATH
 
-    parser = argparse.ArgumentParser(description="an MCP server for LightMem")
+    parser = argparse.ArgumentParser(description="an MCP server for LocalLightMem")
     parser.add_argument(
         "--config",
         type=str,
@@ -350,7 +350,7 @@ if __name__ == "__main__":
 """
 for example, to run the MCP server, use the following commands:
 
-(lightmem) xxx/LightMem$ npx @modelcontextprotocol/inspector python mcp/server.py
+(lightmem) xxx/LocalLightMem$ npx @modelcontextprotocol/inspector python mcp/server.py
 
-(lightmem) xxx/LightMem$ fastmcp run mcp/server.py:mcp --transport http --port 8000
+(lightmem) xxx/LocalLightMem$ fastmcp run mcp/server.py:mcp --transport http --port 8000
 """

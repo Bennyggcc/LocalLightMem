@@ -1,3 +1,10 @@
+import sys
+from pathlib import Path
+
+# 优先使用本仓库 LocalLightMem/src，避免环境里「另一个 lightmem 可编辑安装」被先 import，导致 Debug 单步跳进旧工程。
+_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_ROOT / "src"))
+
 from openai import OpenAI
 import json
 from tqdm import tqdm
@@ -7,21 +14,39 @@ import os
 from lightmem.memory.lightmem import LightMemory
 
 # ============ API Configuration ============
-JUDGE_MODEL_API_KEY='sk-xxxxxxxxxxxxxxxxxxxxxxxxxx'
-JUDGE_MODEL_BASE_URL='https://api.deepseek.com/v1'
-JUDGE_MODEL='deepseek-chat'
-API_KEY='sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
-API_BASE_URL='https://dashscope.aliyuncs.com/compatible-mode/v1'
-LLM_MODEL='qwen-plus'
+# JUDGE_MODEL_API_KEY='sk-zqdllkjdzzjopnmqbtzighyheetkjdmmkrcfwymusfkebgxg'
+# JUDGE_MODEL_BASE_URL='https://api.siliconflow.cn/v1'
+# JUDGE_MODEL='Qwen/Qwen3.5-27B'
+# API_KEY='sk-zqdllkjdzzjopnmqbtzighyheetkjdmmkrcfwymusfkebgxg'
+# API_BASE_URL='https://api.siliconflow.cn/v1'
+# LLM_MODEL='Qwen/Qwen3.5-27B'
+
+
+JUDGE_MODEL_API_KEY='sk-poe-hpTC9QbCPNqSPUyBnpVJjA09W-TsbXBfD2PtRnY5jMQ'
+JUDGE_MODEL_BASE_URL='https://api.poe.com/v1'
+JUDGE_MODEL='qwen3.5-flash'
+API_KEY='sk-poe-hpTC9QbCPNqSPUyBnpVJjA09W-TsbXBfD2PtRnY5jMQ'
+API_BASE_URL='https://api.poe.com/v1'
+LLM_MODEL='qwen3.5-flash'
+
+
+# JUDGE_MODEL_API_KEY='sk-a17aa4914a3f48238146886d86d9f04b'
+# JUDGE_MODEL_BASE_URL='https://dashscope.aliyuncs.com/compatible-mode/v1'
+# JUDGE_MODEL='qwen3.6-flash'
+# API_KEY='sk-a17aa4914a3f48238146886d86d9f04b'
+# API_BASE_URL='https://dashscope.aliyuncs.com/compatible-mode/v1'
+# LLM_MODEL='qwen-flash'
+
 
 # ============ Model Paths ============
-LLMLINGUA_MODEL_PATH='/your/path/to/models/llmlingua-2-bert-base-multilingual-cased-meetingbank'
-EMBEDDING_MODEL_PATH='/your/path/to/models/all-MiniLM-L6-v2'
+LLMLINGUA_MODEL_PATH='/home/xiaobin/code/LLM/my_work/LocalLightMem/mode_path/llmlingua-2-bert-base-multilingual-cased-meetingbank'
+EMBEDDING_MODEL_PATH='/home/xiaobin/code/LLM/my_work/LocalLightMem/mode_path/all-MiniLM-L6-v2'
+NUEXTRACT_MODEL_PATH='numind/NuExtract-2.0-2B'
 
 # ============ Data Configuration ============
-DATA_PATH='/your/path/to/dataset/longmemeval/longmemeval_s.json'
-RESULTS_DIR='../results'
-QDRANT_DATA_DIR='./qdrant_data'
+DATA_PATH='/home/xiaobin/code/LLM/my_work/LocalLightMem/dataset/longmemeval/longmemeval_s_cleaned.json'
+RESULTS_DIR='/home/xiaobin/code/LLM/my_work/LocalLightMem/results'
+QDRANT_DATA_DIR='/home/xiaobin/code/LLM/my_work/LocalLightMem/qdrant_data'
 
 def get_anscheck_prompt(task, question, answer, response, abstention=False):
     if not abstention:
@@ -99,21 +124,13 @@ class LLMModel:
 
 def load_lightmem(collection_name):
     config = {
-        "pre_compress": True,
-        "pre_compressor": {
-            "model_name": "llmlingua-2",
-            "configs": {
-                "llmlingua_config": {
-                    "model_name": LLMLINGUA_MODEL_PATH,
-                    "device_map": "cuda",
-                    "use_llmlingua2": True,
-                },
-            }
-        },
-        "topic_segment": True,
-        "precomp_topic_shared": True,
-        "topic_segmenter": {
-            "model_name": "llmlingua-2",
+        "nuextract_config": {
+            "model_name": NUEXTRACT_MODEL_PATH,
+            "max_facts": 12,
+            "max_new_tokens": 768,
+            "use_examples": True,
+            "max_examples": 9,
+            "device_map": "auto",
         },
         "messages_use": "user_only",
         "metadata_generate": True,
@@ -146,16 +163,44 @@ def load_lightmem(collection_name):
                 "path": f'{QDRANT_DATA_DIR}/{collection_name}',
             }
         },
+        "logging": {
+            "level": "INFO",          # 根日志级别
+            "console_enabled": True,  # 终端打印
+            "file_enabled": True,     # 开启文件日志
+            "log_dir": f"./logs/{collection_name}",      # 日志目录（相对当前工作目录）
+            "file_level": "DEBUG",    # 文件里记录更详细
+            "file_mode": "a",         # 追加写
+        },
         "update": "offline",
     }
     lightmem = LightMemory.from_config(config)
     return lightmem
 
+def _flatten_session(session, timestamp):
+    """单条 haystack session -> 带 time_stamp 的 user/assistant 扁平列表（仅合法 user-assistant 对）。"""
+    session_messages = []
+    session = list(session)
+    while session and session[0]["role"] != "user":
+        session.pop(0)
+    num_turns = len(session) // 2
+    for turn_idx in range(num_turns):
+        turn_messages = session[turn_idx * 2 : turn_idx * 2 + 2]
+        if (
+            len(turn_messages) < 2
+            or turn_messages[0]["role"] != "user"
+            or turn_messages[1]["role"] != "assistant"
+        ):
+            continue
+        for msg in turn_messages:
+            msg["time_stamp"] = timestamp
+        session_messages.extend(turn_messages)
+    return session_messages
+
 llm_judge = LLMModel(JUDGE_MODEL, JUDGE_MODEL_API_KEY, JUDGE_MODEL_BASE_URL)
 llm = LLMModel(LLM_MODEL, API_KEY, API_BASE_URL)
 
-data = json.load(open(DATA_PATH, "r"))
-data = data[:10]
+data_raw = json.load(open(DATA_PATH, "r"))
+data = data_raw[:10]
 
 INIT_RESULT = {
     "add_input_prompt": [],
@@ -173,30 +218,21 @@ for item in tqdm(data):
 
     time_start = time.time()
     for session, timestamp in zip(sessions, timestamps):
-        while session and session[0]["role"] != "user":
-            session.pop(0)
-        num_turns = len(session) // 2  
-        for turn_idx in range(num_turns):
-            turn_messages = session[turn_idx*2 : turn_idx*2 + 2]
-            if len(turn_messages) < 2 or turn_messages[0]["role"] != "user" or turn_messages[1]["role"] != "assistant":
-                continue
-            for msg in turn_messages:
-                msg["time_stamp"] = timestamp
-            is_last_turn = (
-                session is sessions[-1] and turn_idx == num_turns - 1
-            )
-            result = lightmem.add_memory(
-                messages=turn_messages,
-                force_segment=is_last_turn,
-                force_extract=is_last_turn,
-            )
-            if result != INIT_RESULT:
-                results_list.append(result)
+        batch = _flatten_session(session, timestamp)
+        if not batch:
+            continue
+        result = lightmem.add_memory(
+            messages=batch,
+            force_segment=True,
+            force_extract=True,
+        )
+        if result != INIT_RESULT:
+            results_list.append(result)
 
     time_end = time.time()
     construction_time = time_end - time_start
 
-    related_memories = lightmem.retrieve(item["question"], limit=20)
+    related_memories = lightmem.retrieve(item["question"], limit=20)  # retrieve related memories from the vector database
     messages = []
     messages.append({"role": "system", "content": "You are a helpful assistant."})
     messages.append({

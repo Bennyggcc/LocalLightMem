@@ -1,11 +1,80 @@
-# Development files of this project
+# ============================================================
+# LocalLightMem 项目特定（数据 / 模型 / 大文件 / 本地运行时）
+# ============================================================
+
+# --- 数据集（保留 dataset/*.py 等 loader 脚本，忽略实际数据）---
+dataset/longmemeval/
+dataset/**/.cache/
+dataset/**/*.json
+dataset/**/*.jsonl
+dataset/**/*.parquet
+dataset/**/*.csv
+dataset/**/*.tsv
+dataset/**/*.arrow
+
+# --- 本地模型权重目录 ---
+mode_path/
+models/
+checkpoints/
+weights/
+
+# --- 向量数据库持久化 ---
+qdrant_data/
+
+# --- Stanford CoreNLP 运行时（~1GB，需自行下载）---
+stanford_openie_runtime/
+
+# --- 本地实验 / 测试输出 ---
+zmy_test/
 /dev
 /test
-
-# This project specific .gitignore file has been generated using
 /logs
 /my_long_term_chat
 /results
+experiments/**/logs/
+core_memory_output.json
+nuextract_result.json
+nuextract_simple_result.json
+dialogue.json
+dialogue[0-9].json
+dialogue[0-9][0-9].json
+
+# --- 模型 / 二进制大文件 ---
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.joblib
+*.mar
+*.tflite
+*.pb
+*.gguf
+*.ggml
+*.npy
+*.npz
+
+# --- 压缩包 / Java 运行时 ---
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+*.7z
+*.rar
+*.jar
+
+# --- HuggingFace 缓存 & 嵌套 git/lfs ---
+**/.cache/huggingface/
+**/.git/lfs/
+
+# --- Python 构建产物 ---
+src/*.egg-info/
 
 # C extensions
 *.so

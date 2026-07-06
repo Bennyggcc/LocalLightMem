@@ -98,9 +98,9 @@ dev = [
 
 
 [project.urls]
-Homepage = "https://github.com/zjunlp/LightMem"
-Repository = "https://github.com/zjunlp/LightMem"
-Documentation = "https://github.com/zjunlp/LightMem/blob/main/README.md"
+Homepage = "https://github.com/zjunlp/LocalLightMem"
+Repository = "https://github.com/zjunlp/LocalLightMem"
+Documentation = "https://github.com/zjunlp/LocalLightMem/blob/main/README.md"
 
 # Src layout configuration for setuptools
 [tool.setuptools.packages.find]

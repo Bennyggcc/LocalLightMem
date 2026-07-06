@@ -81,21 +81,13 @@ class LLMModel:
 
 def load_lightmem(collection_name):
     config = {
-        "pre_compress": True,
-        "pre_compressor": {
-            "model_name": "llmlingua-2",
-            "configs": {
-                "llmlingua_config": {
-                    "model_name": "/models/llmlingua-2-bert-base-multilingual-cased-meetingbank",
-                    "device_map": "cuda",
-                    "use_llmlingua2": True,
-                },
-            }
-        },
-        "topic_segment": True,
-        "precomp_topic_shared": True,
-        "topic_segmenter": {
-            "model_name": "llmlingua-2",
+        "nuextract_config": {
+            "model_name": "numind/NuExtract-2.0-2B",
+            "max_facts": 12,
+            "max_new_tokens": 768,
+            "use_examples": True,
+            "max_examples": 9,
+            "device_map": "auto",
         },
         "messages_use": "user_only",
         "metadata_generate": True,

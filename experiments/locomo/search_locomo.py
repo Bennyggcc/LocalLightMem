@@ -587,7 +587,7 @@ def main():
     
     # Log configuration
     logger.info("=" * 80)
-    logger.info("LightMem Evaluation - LoCoMo Dataset")
+    logger.info("LocalLightMem Evaluation - LoCoMo Dataset")
     logger.info("=" * 80)
     logger.info(f"Configuration:")
     logger.info(f"  Dataset:         {args.dataset}")
